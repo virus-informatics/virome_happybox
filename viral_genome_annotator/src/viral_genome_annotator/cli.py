@@ -8,6 +8,8 @@ import logging
 import sys
 from pathlib import Path
 
+from viral_genome_annotator.blast import BLAST_MODES
+
 logger = logging.getLogger(__name__)
 
 _DEFAULT_OUTDIR = "output_dir"
@@ -100,15 +102,21 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"BLAST DB path (default: {_DEFAULT_BLASTDB_PATH})",
     )
     p_run.add_argument(
+        "--blast-mode",
+        choices=BLAST_MODES,
+        default="tblastx",
+        help="Sequence comparison mode (default: tblastx)",
+    )
+    p_run.add_argument(
         "--threads",
         type=int,
         default=4,
-        help="Number of threads for tblastx (default: 4)",
+        help="Number of threads for BLAST (default: 4)",
     )
     p_run.add_argument(
         "--force",
         action="store_true",
-        help="Re-run tblastx even if output TSV exists",
+        help="Re-run BLAST even if output TSV exists",
     )
     p_run.add_argument(
         "--refseq-dir",
@@ -142,10 +150,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     # --- blast ---
-    p_blast = sub.add_parser("blast", help="Run tblastx (TSV output)")
+    p_blast = sub.add_parser("blast", help="Run tblastx or blastn (TSV output)")
     p_blast.add_argument("-i", "--input", required=True, help="Query FASTA file")
     p_blast.add_argument("-o", "--outdir", default=_DEFAULT_OUTDIR, help=_outdir_help)
     p_blast.add_argument("--db", required=True, help="BLAST DB path")
+    p_blast.add_argument(
+        "--blast-mode",
+        choices=BLAST_MODES,
+        default="tblastx",
+        help="Sequence comparison mode (default: tblastx)",
+    )
     p_blast.add_argument(
         "--output-tsv",
         help="Output TSV path (default: auto-generated from FASTA header)",
@@ -162,9 +176,18 @@ def _build_parser() -> argparse.ArgumentParser:
         "-i",
         "--input",
         nargs="+",
-        help="BLAST TSV files (multiple allowed; default: auto-detect from outdir/tblastx/)",
+        help="BLAST TSV files (default: auto-detect from outdir/{tblastx,blastn}/)",
     )
     p_vis.add_argument("-o", "--outdir", default=_DEFAULT_OUTDIR, help=_outdir_help)
+    p_vis.add_argument(
+        "--blast-mode",
+        choices=BLAST_MODES,
+        default=None,
+        help=(
+            "Limit auto-detection to this mode, or identify explicitly supplied TSV files"
+            " (default: infer from filename; required for custom filenames)"
+        ),
+    )
     p_vis.add_argument(
         "--refseq-dir",
         default=_DEFAULT_UPDATE_REFSEQ_OUTDIR,
@@ -203,17 +226,18 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def _dispatch_run(args: argparse.Namespace) -> None:
-    from viral_genome_annotator.blast import run_tblastx
+    from viral_genome_annotator.blast import run_blast
     from viral_genome_annotator.external import require_command
     from viral_genome_annotator.visualize import run_visualize
 
-    require_command("tblastx")
+    require_command(args.blast_mode)
 
     outdir = Path(args.outdir)
-    blast_tsv = run_tblastx(
+    blast_tsv = run_blast(
         query_fasta=Path(args.input),
         db_path=Path(args.db),
         workdir=outdir,
+        blast_mode=args.blast_mode,
         num_threads=args.threads,
         force=args.force,
     )
@@ -222,6 +246,7 @@ def _dispatch_run(args: argparse.Namespace) -> None:
         blast_tsv,
         Path(args.refseq_dir),
         outdir,
+        blast_mode=args.blast_mode,
         min_covered_bases=args.min_covered_bases,
         max_track_count=args.max_track_count,
         title=args.title,
@@ -231,15 +256,16 @@ def _dispatch_run(args: argparse.Namespace) -> None:
 
 
 def _dispatch_blast(args: argparse.Namespace) -> None:
-    from viral_genome_annotator.blast import run_tblastx
+    from viral_genome_annotator.blast import run_blast
     from viral_genome_annotator.external import require_command
 
-    require_command("tblastx")
+    require_command(args.blast_mode)
 
-    run_tblastx(
+    run_blast(
         query_fasta=Path(args.input),
         db_path=Path(args.db),
         workdir=Path(args.outdir),
+        blast_mode=args.blast_mode,
         output_tsv=Path(args.output_tsv) if args.output_tsv else None,
         num_threads=args.threads,
         force=args.force,
@@ -255,7 +281,7 @@ def _dispatch_visualize(args: argparse.Namespace) -> None:
     if args.input:
         blast_tsv_paths = [Path(p) for p in args.input]
     else:
-        blast_tsv_paths = discover_blast_tsv_files(outdir)
+        blast_tsv_paths = discover_blast_tsv_files(outdir, blast_mode=args.blast_mode)
 
     all_html_paths: list[Path] = []
     for blast_tsv_path in blast_tsv_paths:
@@ -263,6 +289,7 @@ def _dispatch_visualize(args: argparse.Namespace) -> None:
             blast_tsv_path,
             refseq_dir,
             outdir,
+            blast_mode=args.blast_mode,
             min_covered_bases=args.min_covered_bases,
             max_track_count=args.max_track_count,
             title=args.title,

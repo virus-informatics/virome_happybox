@@ -10,11 +10,13 @@ import logging
 from pathlib import Path
 
 from viral_genome_annotator.accession import strip_accession_version
+from viral_genome_annotator.blast import BLAST_MODES, validate_blast_mode
 from viral_genome_annotator.visualize.annotation import extract_cds_annotations
 from viral_genome_annotator.visualize.blast_result import (
     BlastHit,
     extract_tsv_stem,
     parse_blast_tsv,
+    resolve_blast_mode,
 )
 from viral_genome_annotator.visualize.coverage import (
     AssemblyCoverage,
@@ -41,7 +43,6 @@ from viral_genome_annotator.visualize.region_metadata import (
 
 logger = logging.getLogger(__name__)
 
-_BLAST_TSV_GLOB = "*.tblastx.tsv"
 _ANNOTATIONS_GFF3_NAME = "annotations.gff3"
 _TAXONOMY_TSV_NAME = "taxonomy.tsv"
 _ASSEMBLY_SUBDIR = "assembly"
@@ -199,15 +200,22 @@ def _write_best_hit_tsv(
     logger.info("Wrote best-hit TSV (%d rows): %s", row_count, output_path)
 
 
-def discover_blast_tsv_files(workdir: Path) -> list[Path]:
-    """Glob ``{workdir}/tblastx/*.tblastx.tsv`` and return sorted paths."""
-    tblastx_dir = workdir / "tblastx"
-    if not tblastx_dir.is_dir():
-        raise FileNotFoundError(f"tblastx directory not found: {tblastx_dir}")
-    found = sorted(tblastx_dir.glob(_BLAST_TSV_GLOB))
+def discover_blast_tsv_files(
+    workdir: Path,
+    *,
+    blast_mode: str | None = None,
+) -> list[Path]:
+    """Find results from both modes, or only the explicitly selected mode."""
+    if blast_mode is not None:
+        validate_blast_mode(blast_mode)
+    modes = (blast_mode,) if blast_mode is not None else BLAST_MODES
+    found = sorted(
+        path for mode in modes for path in (workdir / mode).glob(f"*.{mode}.tsv") if path.is_file()
+    )
     if not found:
-        raise FileNotFoundError(f"No {_BLAST_TSV_GLOB} files in {tblastx_dir}")
-    logger.info("Discovered %d blast TSV file(s) in %s", len(found), tblastx_dir)
+        patterns = ", ".join(str(workdir / p / f"*.{p}.tsv") for p in modes)
+        raise FileNotFoundError(f"No BLAST TSV files found matching: {patterns}")
+    logger.info("Discovered %d BLAST TSV file(s) in %s", len(found), workdir)
     return found
 
 
@@ -252,12 +260,14 @@ def run_visualize(
     refseq_dir: Path,
     output_dir: Path,
     *,
+    blast_mode: str | None = None,
     min_covered_bases: int = 500,
     max_track_count: int = 15,
     title: str | None = None,
     stack_contigs: bool = False,
 ) -> list[Path]:
     """Run the full visualize pipeline for a single BLAST TSV and return written HTML paths."""
+    blast_mode = resolve_blast_mode(blast_tsv_path, blast_mode)
     gff3_path = refseq_dir / _ANNOTATIONS_GFF3_NAME
     taxonomy_path = refseq_dir / _TAXONOMY_TSV_NAME
     assembly_map_path = refseq_dir / _ASSEMBLY_SUBDIR / _ASSEMBLY_MAP_JSON_FILENAME
@@ -280,12 +290,12 @@ def run_visualize(
 
     logger.info("Loaded %d BLAST hits from %s", len(all_hits), blast_tsv_path)
 
-    visualize_dir = output_dir / _VISUALIZE_SUBDIR
+    visualize_dir = output_dir / _VISUALIZE_SUBDIR / blast_mode
     hit_sseqids = {h.sseqid for h in all_hits}
 
     metadata_dir = visualize_dir / "metadata"
-    _write_qseqids_tsv(all_hits, sra_id, metadata_dir / f"{sra_id}.tblastx.qseqids.tsv")
-    _write_sseqids_tsv(hit_sseqids, metadata_dir / f"{sra_id}.tblastx.sseqids.tsv")
+    _write_qseqids_tsv(all_hits, sra_id, metadata_dir / f"{sra_id}.{blast_mode}.qseqids.tsv")
+    _write_sseqids_tsv(hit_sseqids, metadata_dir / f"{sra_id}.{blast_mode}.sseqids.tsv")
 
     # --- 2. Resolve metadata ---
     resolved_meta, group_taxonomy = _resolve_metadata(
