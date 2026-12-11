@@ -86,10 +86,11 @@ def accession_from_getorf_query(query: str) -> str:
 
     # EMBOSS getorf headers often preserve the original sequence ID at the start.
     # Examples:
+    # NC_045512_1
     # NC_045512.2_1
     # NC_045512.2:1-1000
     # lcl|NC_045512.2_cds_...
-    m = re.search(r"([A-Z]{1,4}_[0-9]+\.[0-9]+|[A-Z]{1,4}[0-9]+\.[0-9]+)", q)
+    m = re.search(r"([A-Z]{1,4}_?[0-9]+(?:\.[0-9]+)?)", q)
     if m:
         return m.group(1)
 
