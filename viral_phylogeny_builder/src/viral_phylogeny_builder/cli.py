@@ -126,23 +126,21 @@ def _dispatch_update_reference(args: argparse.Namespace) -> None:
 
 
 def _run_build_reftree_pipeline(args: argparse.Namespace) -> None:
-    from viral_phylogeny_builder._pipeline import step_workdir
-    from viral_phylogeny_builder.build_reftree.align import (
-        build_reftree_align_final_filename,
-        run_build_reftree_align,
-    )
+    from viral_phylogeny_builder.build_reftree._target import ReftreeTarget
+    from viral_phylogeny_builder.build_reftree.align import run_build_reftree_align
     from viral_phylogeny_builder.build_reftree.search import (
-        build_reftree_search_rdrp_filename,
         build_reftree_search_rdrp_metadata_filename,
         run_build_reftree_search,
     )
     from viral_phylogeny_builder.build_reftree.visualize import run_build_reftree_visualize
 
     virus_family = args.virus_family
+    target = ReftreeTarget(virus_family, args.virus_genus)
     tool_config = _load_tool_config(args)
 
-    run_build_reftree_search(
+    rdrp_fasta = run_build_reftree_search(
         virus_family=virus_family,
+        virus_genus=args.virus_genus,
         genome_fasta=args.genome_fasta,
         reference_metadata_csv=args.reference_metadata_csv,
         rdrp_db=args.rdrp_db,
@@ -152,17 +150,15 @@ def _run_build_reftree_pipeline(args: argparse.Namespace) -> None:
         tool_config=tool_config,
     )
 
-    search_workdir = step_workdir(
+    search_workdir = target.workdir(
         args.output_dir,
-        _commands.BUILD_REFTREE_COMMAND,
         _commands.BUILD_REFTREE_SEARCH_SUBCOMMAND,
-        virus_family,
     )
-    rdrp_fasta = search_workdir / build_reftree_search_rdrp_filename(virus_family)
-    rdrp_metadata_csv = search_workdir / build_reftree_search_rdrp_metadata_filename(virus_family)
+    rdrp_metadata_csv = search_workdir / build_reftree_search_rdrp_metadata_filename(target.name)
 
-    run_build_reftree_align(
+    alignment_fasta = run_build_reftree_align(
         virus_family=virus_family,
+        virus_genus=args.virus_genus,
         rdrp_fasta=rdrp_fasta,
         rdrp_metadata_csv=rdrp_metadata_csv,
         output_dir=args.output_dir,
@@ -171,16 +167,9 @@ def _run_build_reftree_pipeline(args: argparse.Namespace) -> None:
         tool_config=tool_config,
     )
 
-    align_workdir = step_workdir(
-        args.output_dir,
-        _commands.BUILD_REFTREE_COMMAND,
-        _commands.BUILD_REFTREE_ALIGN_SUBCOMMAND,
-        virus_family,
-    )
-    alignment_fasta = align_workdir / build_reftree_align_final_filename(virus_family)
-
     run_build_reftree_visualize(
         virus_family=virus_family,
+        virus_genus=args.virus_genus,
         alignment_fasta=alignment_fasta,
         rdrp_metadata_csv=rdrp_metadata_csv,
         output_dir=args.output_dir,
@@ -189,7 +178,7 @@ def _run_build_reftree_pipeline(args: argparse.Namespace) -> None:
         midpoint_rooting=args.midpoint_rooting,
         tool_config=tool_config,
     )
-    logger.info("Build-reftree pipeline complete for %s", virus_family)
+    logger.info("Build-reftree pipeline complete for %s", target.name)
 
 
 def _dispatch_build_reftree(args: argparse.Namespace) -> None:
@@ -209,6 +198,7 @@ def _dispatch_build_reftree(args: argparse.Namespace) -> None:
 
             run_build_reftree_search(
                 virus_family=args.virus_family,
+                virus_genus=args.virus_genus,
                 genome_fasta=args.genome_fasta,
                 reference_metadata_csv=args.reference_metadata_csv,
                 rdrp_db=args.rdrp_db,
@@ -222,6 +212,7 @@ def _dispatch_build_reftree(args: argparse.Namespace) -> None:
 
             run_build_reftree_align(
                 virus_family=args.virus_family,
+                virus_genus=args.virus_genus,
                 rdrp_fasta=args.rdrp_fasta,
                 rdrp_metadata_csv=args.rdrp_metadata_csv,
                 output_dir=args.output_dir,
@@ -236,6 +227,7 @@ def _dispatch_build_reftree(args: argparse.Namespace) -> None:
 
             run_build_reftree_visualize(
                 virus_family=args.virus_family,
+                virus_genus=args.virus_genus,
                 alignment_fasta=args.alignment_fasta,
                 rdrp_metadata_csv=args.rdrp_metadata_csv,
                 output_dir=args.output_dir,

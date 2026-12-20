@@ -52,10 +52,13 @@ def add_force_option(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_virus_family_option(parser: argparse.ArgumentParser) -> None:
+def add_virus_family_option(
+    parser: argparse.ArgumentParser | argparse._MutuallyExclusiveGroup,
+    required: bool = True,
+) -> None:
     parser.add_argument(
         "--virus-family",
-        required=True,
+        required=required,
         help="Virus family name (e.g. Coronaviridae)",
     )
 

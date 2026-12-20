@@ -22,9 +22,9 @@ from viral_phylogeny_builder._pipeline import (
     step_is_done,
     validate_input_file,
     validate_step_output,
-    validate_virus_family,
 )
 from viral_phylogeny_builder._tool_config import resolve_tools
+from viral_phylogeny_builder.build_reftree._target import ReftreeTarget
 from viral_phylogeny_builder.build_reftree._tree_metadata import prepare_tree_metadata
 
 logger = logging.getLogger(__name__)
@@ -117,11 +117,12 @@ def _run_iqtree(
 
 
 def run_build_reftree_visualize(
-    virus_family: str,
+    virus_family: str | None,
     alignment_fasta: Path,
     rdrp_metadata_csv: Path,
     output_dir: Path,
     *,
+    virus_genus: str | None = None,
     threads: int = 4,
     force: bool = False,
     midpoint_rooting: bool = True,
@@ -129,17 +130,17 @@ def run_build_reftree_visualize(
 ) -> Path:
     """Run build-reftree visualize pipeline and return path to treefile."""
     resolved = resolve_tools(_IQTREE_REQUIRED_TOOLS + _RSCRIPT_REQUIRED_TOOLS, tool_config)
-    validate_virus_family(virus_family)
+    target = ReftreeTarget(virus_family, virus_genus)
     validate_input_file(alignment_fasta, "Trimmed alignment FASTA")
     validate_input_file(rdrp_metadata_csv, "RdRp metadata CSV")
 
-    workdir = output_dir / BUILD_REFTREE_COMMAND / BUILD_REFTREE_VISUALIZE_SUBCOMMAND / virus_family
+    workdir = target.workdir(output_dir, BUILD_REFTREE_VISUALIZE_SUBCOMMAND)
     workdir.mkdir(parents=True, exist_ok=True)
 
-    treefile = workdir / build_reftree_visualize_treefile_filename(virus_family)
-    tree_metadata_csv = workdir / build_reftree_visualize_tree_metadata_filename(virus_family)
-    tree_pdf = workdir / build_reftree_visualize_tree_pdf_filename(virus_family)
-    tree_legend_pdf = workdir / build_reftree_visualize_tree_legend_pdf_filename(virus_family)
+    treefile = workdir / build_reftree_visualize_treefile_filename(target.name)
+    tree_metadata_csv = workdir / build_reftree_visualize_tree_metadata_filename(target.name)
+    tree_pdf = workdir / build_reftree_visualize_tree_pdf_filename(target.name)
+    tree_legend_pdf = workdir / build_reftree_visualize_tree_legend_pdf_filename(target.name)
     marker = step_done_marker(
         workdir,
         BUILD_REFTREE_COMMAND,
@@ -158,7 +159,7 @@ def run_build_reftree_visualize(
             output.unlink(missing_ok=True)
 
     if not should_skip(treefile, force=force, step_name="iqtree"):
-        prefix = _iqtree_prefix(workdir, virus_family)
+        prefix = _iqtree_prefix(workdir, target.name)
         _run_iqtree(alignment_fasta, prefix, threads=threads, iqtree_cmd=resolved["iqtree"])
         validate_step_output(treefile, "IQ-TREE treefile")
 

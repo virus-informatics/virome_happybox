@@ -14,25 +14,30 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
-_VIRUS_FAMILY_PATH_SEPARATORS = ("/", "\\")
-_VIRUS_FAMILY_RESERVED_DIR_NAMES = (".", "..")
+_TAXON_PATH_SEPARATORS = ("/", "\\")
+_TAXON_RESERVED_DIR_NAMES = (".", "..")
 
 
 def validate_virus_family(virus_family: str) -> None:
-    """Reject names that would not survive the output layout's {virus_family} directory.
+    """Validate a family name used in the output directory layout."""
+    validate_taxon_name(virus_family, rank="family")
+
+
+def validate_taxon_name(name: str, *, rank: str) -> None:
+    """Reject names that would not survive a taxon-specific output directory.
 
     Rejecting rather than replacing keeps the directory name equal to what was requested:
     an absolute name would silently discard the parent directories, and "." would collapse
     the per-family directories onto each other.
     """
-    if not virus_family or virus_family.strip() != virus_family:
-        raise ValueError(f"Virus family name is empty or padded with whitespace: {virus_family!r}")
-    if virus_family in _VIRUS_FAMILY_RESERVED_DIR_NAMES:
-        raise ValueError(f"Virus family name must not be a relative path element: {virus_family!r}")
-    for separator in _VIRUS_FAMILY_PATH_SEPARATORS:
-        if separator in virus_family:
+    if not name or name.strip() != name:
+        raise ValueError(f"Virus {rank} name is empty or padded with whitespace: {name!r}")
+    if name in _TAXON_RESERVED_DIR_NAMES:
+        raise ValueError(f"Virus {rank} name must not be a relative path element: {name!r}")
+    for separator in _TAXON_PATH_SEPARATORS:
+        if separator in name:
             raise ValueError(
-                f"Virus family name must not contain {separator!r}: {virus_family!r}",
+                f"Virus {rank} name must not contain {separator!r}: {name!r}",
             )
 
 
