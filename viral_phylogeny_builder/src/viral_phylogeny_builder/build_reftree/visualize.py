@@ -74,6 +74,7 @@ def _run_rscript(
     output_pdf: Path,
     *,
     midpoint_rooting: bool,
+    species_label_source: str | None = None,
     rscript_cmd: str = "Rscript",
 ) -> None:
     r_script = _resolve_r_script()
@@ -86,6 +87,7 @@ def _run_rscript(
             str(output_pdf),
             "",
             str(midpoint_rooting).upper(),
+            species_label_source or "",
         ],
         "Rscript virome_ggtree_ref.R",
     )
@@ -126,9 +128,10 @@ def run_build_reftree_visualize(
     threads: int = 4,
     force: bool = False,
     midpoint_rooting: bool = True,
+    species_label_source: str | None = None,
     tool_config: dict[str, str] | None = None,
 ) -> Path:
-    """Run build-reftree visualize pipeline and return path to treefile."""
+    """Build a tree; an omitted label source uses the target taxon, "" disables it."""
     resolved = resolve_tools(_IQTREE_REQUIRED_TOOLS + _RSCRIPT_REQUIRED_TOOLS, tool_config)
     target = ReftreeTarget(virus_family, virus_genus)
     validate_input_file(alignment_fasta, "Trimmed alignment FASTA")
@@ -174,6 +177,7 @@ def run_build_reftree_visualize(
             tree_metadata_csv,
             tree_pdf,
             midpoint_rooting=midpoint_rooting,
+            species_label_source=target.name if species_label_source is None else species_label_source,
             rscript_cmd=resolved["Rscript"],
         )
         validate_step_output(tree_pdf, "tree PDF")

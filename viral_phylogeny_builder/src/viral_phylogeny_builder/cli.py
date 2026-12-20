@@ -176,6 +176,7 @@ def _run_build_reftree_pipeline(args: argparse.Namespace) -> None:
         threads=args.threads,
         force=args.force,
         midpoint_rooting=args.midpoint_rooting,
+        species_label_source=args.species_label_source,
         tool_config=tool_config,
     )
     logger.info("Build-reftree pipeline complete for %s", target.name)
@@ -234,6 +235,7 @@ def _dispatch_build_reftree(args: argparse.Namespace) -> None:
                 threads=args.threads,
                 force=args.force,
                 midpoint_rooting=args.midpoint_rooting,
+                species_label_source=args.species_label_source,
                 tool_config=tool_config,
             )
         case _commands.BUILD_REFTREE_RUN_SUBCOMMAND:
@@ -284,6 +286,7 @@ def _run_query_pipeline(args: argparse.Namespace) -> None:
         threads=args.threads,
         force=args.force,
         midpoint_rooting=args.midpoint_rooting,
+        species_label_source=args.species_label_source,
         tool_config=tool_config,
     )
 
@@ -337,6 +340,7 @@ def _dispatch_query(args: argparse.Namespace) -> None:
                 threads=args.threads,
                 force=args.force,
                 midpoint_rooting=args.midpoint_rooting,
+                species_label_source=args.species_label_source,
                 tool_config=tool_config,
             )
         case _commands.QUERY_RUN_SUBCOMMAND:

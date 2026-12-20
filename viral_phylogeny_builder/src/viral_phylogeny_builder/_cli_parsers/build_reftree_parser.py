@@ -110,6 +110,7 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
     options.add_threads_option(p_v)
     options.add_force_option(p_v)
     options.add_midpoint_rooting_option(p_v)
+    options.add_species_label_source_option(p_v)
     options.add_tool_config_option(p_v)
 
     # run
@@ -140,4 +141,5 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
     options.add_threads_option(p_run)
     options.add_force_option(p_run)
     options.add_midpoint_rooting_option(p_run)
+    options.add_species_label_source_option(p_run)
     options.add_tool_config_option(p_run)

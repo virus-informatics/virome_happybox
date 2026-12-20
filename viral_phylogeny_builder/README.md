@@ -119,6 +119,7 @@ viral_phylogeny_builder query run --virus-family "${FAMILY}" \
   --reference-alignment "reference/build-reftree/align/genus/${GENUS}/${GENUS}.final.faa" \
   --reference-taxon-csv "reference/build-reftree/visualize/genus/${GENUS}/${GENUS}.tree_metadata.csv" \
   --rdrp-db "reference/rdrp_db/${FAMILY}.rdrp.clean.fasta" \
+  --species-label-source "${GENUS}" \
   --output-dir "output_dir/${GENUS}"
 ```
 
@@ -160,6 +161,7 @@ See [Configuring Custom Tool Paths](#configuring-custom-tool-paths) for `--tool-
 | `--rdrp-db`              |    Y     | -                   | Curated RdRp FASTA                                                                                |
 | `--threads`              |    N     | `4`                 | Number of threads                                                                                 |
 | `--disable-midpoint`     |    N     | off                 | Disable midpoint rooting of the tree                                                              |
+| `--species-label-source` |    N     | Target family       | Species label CSV path or taxon name; `""` disables species labels                                |
 | `--blastp-evalue`        |    N     | `1e-05`             | BLASTP E-value threshold                                                                          |
 | `--gap-threshold-pct`    |    N     | `70`                | Maximum gap percentage for sequence filtering                                                     |
 | `--taxdump-dir`          |    N     | `reference/taxdump` | Directory holding the NCBI taxdump that taxonkit reads                                            |
@@ -317,6 +319,7 @@ Once extracted, `reference/` contains `update-reference/{fetch-metadata,fetch-ge
 | `--virus-family` / `--virus-genus`   |    Y     | -       | Specify exactly one: a family name or a genus name              |
 | `--threads`                          |    N     | `4`     | Number of threads                                               |
 | `--disable-midpoint`                 |    N     | off     | Disable midpoint rooting of the tree                            |
+| `--species-label-source`             |    N     | Target taxon | Species label CSV path or taxon name; `""` disables species labels |
 
 For `build-reftree run`, `search`, `align`, and `visualize`, specify exactly one of `--virus-family` or `--virus-genus`.
 Supplying both or neither is an error. Genus runs do not require a family name.
@@ -326,6 +329,20 @@ For standalone `align` and `visualize`, supply RdRp sequences, metadata, and an 
 already prepared for the target genus; these steps use the supplied inputs directly.
 Family outputs are stored under `build-reftree/<step>/family/<family>/`.
 Genus outputs are stored under `build-reftree/<step>/genus/<genus>/`.
+
+`build-reftree` and `query` accept `--species-label-source` in `run` and `visualize`.
+By default, the renderer looks for `reference/<taxon>/<taxon>.ictv.csv` for the target family or genus.
+Set `VIROME_PROJECT_DIR` to the directory containing `reference/` to choose the lookup root;
+when unset, the existing R script-relative root is used.
+Pass a CSV path to use a specific file, or `--species-label-source ""` to skip species labels.
+The CSV must contain `Accession` and `Species` columns. A missing default taxon file is optional;
+an explicitly specified missing CSV or a CSV without the required columns is an error.
+Without a matching species label, reference tips use `Organism_Name`, then the accession.
+`--reference-taxon-csv` in `query` still supplies the separate reference metadata.
+Label changes do not invalidate cached PDFs: use `--force` to rerun the step, or invoke the R renderer
+on an existing tree and tree metadata to regenerate only the PDFs.
+Both R entry scripts accept the label source as their sixth positional argument;
+omitting it or passing an empty string skips species labels without inferring a taxon from the tree filename.
 
 #### Individual steps
 

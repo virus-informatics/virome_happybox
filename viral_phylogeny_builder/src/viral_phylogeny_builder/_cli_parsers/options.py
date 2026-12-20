@@ -70,3 +70,14 @@ def add_midpoint_rooting_option(parser: argparse.ArgumentParser) -> None:
         action="store_false",
         help="Disable midpoint rooting of the tree",
     )
+
+
+def add_species_label_source_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--species-label-source",
+        default=None,
+        help=(
+            "Species label CSV path or taxon name "
+            "(default: target family/genus; an empty string disables species labels)"
+        ),
+    )
