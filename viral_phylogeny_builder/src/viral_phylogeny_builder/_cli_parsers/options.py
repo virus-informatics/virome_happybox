@@ -52,10 +52,13 @@ def add_force_option(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_virus_family_option(parser: argparse.ArgumentParser) -> None:
+def add_virus_family_option(
+    parser: argparse.ArgumentParser | argparse._MutuallyExclusiveGroup,
+    required: bool = True,
+) -> None:
     parser.add_argument(
         "--virus-family",
-        required=True,
+        required=required,
         help="Virus family name (e.g. Coronaviridae)",
     )
 
@@ -66,4 +69,15 @@ def add_midpoint_rooting_option(parser: argparse.ArgumentParser) -> None:
         dest="midpoint_rooting",
         action="store_false",
         help="Disable midpoint rooting of the tree",
+    )
+
+
+def add_species_label_source_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--species-label-source",
+        default=None,
+        help=(
+            "Species label CSV path or taxon name "
+            "(default: target family/genus; an empty string disables species labels)"
+        ),
     )

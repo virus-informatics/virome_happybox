@@ -4,7 +4,7 @@
 args <- commandArgs(trailingOnly = TRUE)
 
 if (length(args) < 3) {
-  stop("Usage: Rscript virome_ggtree_add.R <tree_file> <node_file> <output_file> [ref_taxon_csv]")
+  stop("Usage: Rscript virome_ggtree_add.R <tree_file> <node_file> <output_file> [ref_taxon_csv] [midpoint_rooting] [species_label_source]")
 }
 
 cmd_args <- commandArgs(trailingOnly = FALSE)
@@ -19,4 +19,5 @@ source(file.path(script_dir, "virome_tree_plot_common.R"))
 
 ref_taxon_csv <- if (length(args) >= 4) args[4] else NULL
 midpoint_rooting <- length(args) >= 5 && toupper(args[5]) == "TRUE"
-render_virome_tree(args[1], args[2], args[3], label_mode = "add", ref_taxon_csv = ref_taxon_csv, midpoint_rooting = midpoint_rooting)
+species_label_source <- if (length(args) >= 6) args[6] else NULL
+render_virome_tree(args[1], args[2], args[3], label_mode = "add", ref_taxon_csv = ref_taxon_csv, midpoint_rooting = midpoint_rooting, species_label_source = species_label_source)

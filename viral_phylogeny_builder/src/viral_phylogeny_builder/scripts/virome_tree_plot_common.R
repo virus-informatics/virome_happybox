@@ -116,16 +116,6 @@ read_node_data <- function(node_file, label_mode) {
     dplyr::distinct(label, .keep_all = TRUE)
 }
 
-infer_family <- function(tree_file, node_data) {
-  if ("VirusFamily" %in% colnames(node_data)) {
-    families <- unique(node_data$VirusFamily[!is.na(node_data$VirusFamily) & node_data$VirusFamily != ""])
-    if (length(families) > 0) {
-      return(families[[1]])
-    }
-  }
-  sub("\\..*$", "", basename(tree_file))
-}
-
 project_dir <- function() {
   configured <- Sys.getenv("VIROME_PROJECT_DIR", unset = "")
   if (configured != "") {
@@ -138,16 +128,37 @@ project_dir <- function() {
   normalizePath(getwd(), mustWork = FALSE)
 }
 
-read_reference_csv <- function(family, filename_suffix) {
-  root <- project_dir()
-  candidates <- c(
-    file.path(root, "reference", family, paste0(family, filename_suffix))
-  )
-  existing <- candidates[file.exists(candidates)]
-  if (length(existing) == 0) {
+resolve_species_label_csv <- function(species_label_source = NULL) {
+  if (is.null(species_label_source)) {
     return(NULL)
   }
-  read.csv(existing[[1]], header = TRUE, stringsAsFactors = FALSE)
+  if (!is.character(species_label_source) || length(species_label_source) != 1L || is.na(species_label_source)) {
+    stop("species_label_source must be NULL or a single character string")
+  }
+  if (!nzchar(species_label_source)) {
+    return(NULL)
+  }
+
+  # A CSV filename, a path, or an existing file is an explicit source.
+  # Otherwise the source is a taxon name, regardless of its rank.
+  explicit_file <- grepl("\\.csv$", species_label_source, ignore.case = TRUE) ||
+    grepl("[/\\\\]", species_label_source) ||
+    (file.exists(species_label_source) && !dir.exists(species_label_source))
+  if (explicit_file) {
+    if (!file.exists(species_label_source) || dir.exists(species_label_source)) {
+      stop(paste("Species label CSV not found:", species_label_source))
+    }
+    return(species_label_source)
+  }
+
+  label_csv <- file.path(
+    project_dir(), "reference", species_label_source,
+    paste0(species_label_source, ".ictv.csv")
+  )
+  if (!file.exists(label_csv) || dir.exists(label_csv)) {
+    return(NULL)
+  }
+  label_csv
 }
 
 read_reference_taxon <- function(ref_taxon_csv = NULL) {
@@ -173,12 +184,16 @@ read_reference_taxon <- function(ref_taxon_csv = NULL) {
     dplyr::mutate(ref_label_exists = TRUE)
 }
 
-read_species_labels <- function(family) {
-  ictv <- read_reference_csv(family, ".ictv.csv")
-  if (is.null(ictv) || !"Accession" %in% colnames(ictv) || !"Species" %in% colnames(ictv)) {
+read_species_labels <- function(species_label_source = NULL) {
+  label_csv <- resolve_species_label_csv(species_label_source)
+  if (is.null(label_csv)) {
     return(NULL)
   }
-  ictv %>%
+  species_labels <- read.csv(label_csv, header = TRUE, stringsAsFactors = FALSE, colClasses = "character")
+  if (!all(c("Accession", "Species") %in% colnames(species_labels))) {
+    stop(paste("Species label CSV requires Accession and Species columns:", label_csv))
+  }
+  species_labels %>%
     dplyr::mutate(label = normalise_label(Accession)) %>%
     dplyr::select(label, Species_Label = Species) %>%
     dplyr::filter(!is.na(Species_Label) & Species_Label != "") %>%
@@ -203,8 +218,8 @@ fill_blank_with_ref <- function(plot_data, ref_taxon_csv = NULL) {
     dplyr::select(-ref_Genus, -ref_manual_host, -ref_Organism_Name, -ref_GenBank_RefSeq, -ref_label_exists)
 }
 
-add_species_labels <- function(plot_data, family) {
-  species_labels <- read_species_labels(family)
+add_species_labels <- function(plot_data, species_label_source = NULL) {
+  species_labels <- read_species_labels(species_label_source)
   if (is.null(species_labels)) {
     plot_data$Species_Label <- NA_character_
     return(plot_data)
@@ -233,7 +248,7 @@ add_display_labels <- function(plot_data) {
     )
 }
 
-render_virome_tree <- function(tree_file, node_file, output_file, label_mode = "ref", ref_taxon_csv = NULL, midpoint_rooting = FALSE) {
+render_virome_tree <- function(tree_file, node_file, output_file, label_mode = "ref", ref_taxon_csv = NULL, midpoint_rooting = FALSE, species_label_source = NULL) {
   load_virome_plot_packages(midpoint_rooting)
 
   tree <- ape::read.tree(tree_file)
@@ -244,7 +259,6 @@ render_virome_tree <- function(tree_file, node_file, output_file, label_mode = "
   }
 
   node_data <- read_node_data(node_file, label_mode)
-  family <- infer_family(tree_file, node_data)
 
   tree_data <- suppressWarnings(ggtree::fortify(tree))
   tree_data$label <- normalise_label(tree_data$label)
@@ -252,7 +266,7 @@ render_virome_tree <- function(tree_file, node_file, output_file, label_mode = "
   plot_data <- tree_data %>%
     dplyr::left_join(node_data, by = "label") %>%
     fill_blank_with_ref(ref_taxon_csv) %>%
-    add_species_labels(family) %>%
+    add_species_labels(species_label_source) %>%
     add_display_labels()
 
   tip_data <- plot_data %>%

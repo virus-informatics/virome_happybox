@@ -3,9 +3,8 @@
 
 """CLI command and subcommand names.
 
-The output layout is {output_dir}/{command}/{subcommand}/{virus_family}, so the pipeline
-modules build paths from the same names the CLI parser registers. Defining them separately
-would let a renamed subcommand keep writing to the directory of its old name.
+Reference trees use {output_dir}/build-reftree/{subcommand}/{rank}/{taxon}.
+Pipeline modules build paths from the same names the CLI parser registers.
 """
 
 UPDATE_REFERENCE_COMMAND = "update-reference"

@@ -26,9 +26,9 @@ from viral_phylogeny_builder._pipeline import (
     step_is_done,
     validate_input_file,
     validate_step_output,
-    validate_virus_family,
 )
 from viral_phylogeny_builder._tool_config import resolve_tools
+from viral_phylogeny_builder.build_reftree._target import ReftreeTarget
 
 logger = logging.getLogger(__name__)
 
@@ -81,28 +81,29 @@ def _run_mafft_auto(
 
 
 def run_build_reftree_align(
-    virus_family: str,
+    virus_family: str | None,
     rdrp_fasta: Path,
     rdrp_metadata_csv: Path,
     output_dir: Path,
     *,
+    virus_genus: str | None = None,
     threads: int = 4,
     force: bool = False,
     tool_config: dict[str, str] | None = None,
 ) -> Path:
-    """Run build-reftree alignment pipeline and return path to final alignment FASTA."""
+    """Align the supplied taxon-specific RdRp sequences and return the final FASTA."""
     resolved = resolve_tools(ALIGNMENT_REQUIRED_TOOLS, tool_config)
-    validate_virus_family(virus_family)
+    target = ReftreeTarget(virus_family, virus_genus)
     validate_input_file(rdrp_fasta, "RdRp FASTA")
     validate_input_file(rdrp_metadata_csv, "RdRp metadata CSV")
 
-    workdir = output_dir / BUILD_REFTREE_COMMAND / BUILD_REFTREE_ALIGN_SUBCOMMAND / virus_family
+    workdir = target.workdir(output_dir, BUILD_REFTREE_ALIGN_SUBCOMMAND)
     workdir.mkdir(parents=True, exist_ok=True)
 
     marker = step_done_marker(workdir, BUILD_REFTREE_COMMAND, BUILD_REFTREE_ALIGN_SUBCOMMAND)
-    mafft_output = workdir / build_reftree_align_mafft_filename(virus_family)
-    trimal_output = workdir / build_reftree_align_trimal_filename(virus_family)
-    final_output = workdir / build_reftree_align_final_filename(virus_family)
+    mafft_output = workdir / build_reftree_align_mafft_filename(target.name)
+    trimal_output = workdir / build_reftree_align_trimal_filename(target.name)
+    final_output = workdir / build_reftree_align_final_filename(target.name)
     step_outputs = [mafft_output, final_output]
     all_cached_outputs = [mafft_output, trimal_output, final_output]
 

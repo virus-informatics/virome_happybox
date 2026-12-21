@@ -12,6 +12,23 @@ from viral_phylogeny_builder import _commands
 from viral_phylogeny_builder._cli_parsers import options
 
 
+def _add_virus_genus_option(
+    parser: argparse.ArgumentParser | argparse._MutuallyExclusiveGroup,
+) -> None:
+    parser.add_argument(
+        "--virus-genus",
+        default=None,
+        help="Virus genus name (e.g. Betacoronavirus)",
+    )
+
+
+def _add_taxonomy_option(parser: argparse.ArgumentParser) -> None:
+    """Require exactly one taxonomic rank for the reference tree target."""
+    group = parser.add_mutually_exclusive_group(required=True)
+    options.add_virus_family_option(group, required=False)
+    _add_virus_genus_option(group)
+
+
 def add_subcommands(parent: argparse._SubParsersAction) -> None:
     p_cmd = parent.add_parser(
         _commands.BUILD_REFTREE_COMMAND,
@@ -24,7 +41,7 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
         _commands.BUILD_REFTREE_SEARCH_SUBCOMMAND,
         help="Extract RdRp sequences via getorf + MMseqs2",
     )
-    options.add_virus_family_option(p_s)
+    _add_taxonomy_option(p_s)
     p_s.add_argument(
         "--genome-fasta",
         type=Path,
@@ -53,7 +70,7 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
         _commands.BUILD_REFTREE_ALIGN_SUBCOMMAND,
         help="Multiple sequence alignment via mafft + trimal",
     )
-    options.add_virus_family_option(p_a)
+    _add_taxonomy_option(p_a)
     p_a.add_argument(
         "--rdrp-fasta",
         type=Path,
@@ -76,7 +93,7 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
         _commands.BUILD_REFTREE_VISUALIZE_SUBCOMMAND,
         help="Build phylogenetic tree (IQ-TREE) and render visualization",
     )
-    options.add_virus_family_option(p_v)
+    _add_taxonomy_option(p_v)
     p_v.add_argument(
         "--alignment-fasta",
         type=Path,
@@ -93,6 +110,7 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
     options.add_threads_option(p_v)
     options.add_force_option(p_v)
     options.add_midpoint_rooting_option(p_v)
+    options.add_species_label_source_option(p_v)
     options.add_tool_config_option(p_v)
 
     # run
@@ -100,7 +118,7 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
         _commands.BUILD_REFTREE_RUN_SUBCOMMAND,
         help="Run full build-reftree pipeline",
     )
-    options.add_virus_family_option(p_run)
+    _add_taxonomy_option(p_run)
     p_run.add_argument(
         "--genome-fasta",
         type=Path,
@@ -123,4 +141,5 @@ def add_subcommands(parent: argparse._SubParsersAction) -> None:
     options.add_threads_option(p_run)
     options.add_force_option(p_run)
     options.add_midpoint_rooting_option(p_run)
+    options.add_species_label_source_option(p_run)
     options.add_tool_config_option(p_run)

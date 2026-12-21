@@ -73,6 +73,7 @@ def _run_rscript(
     reference_taxon_csv: Path,
     *,
     midpoint_rooting: bool,
+    species_label_source: str | None = None,
     rscript_cmd: str = "Rscript",
 ) -> None:
     r_script = _resolve_r_script()
@@ -84,6 +85,7 @@ def _run_rscript(
         str(output_pdf),
         str(reference_taxon_csv),
         str(midpoint_rooting).upper(),
+        species_label_source or "",
     ]
     run_subprocess(cmd, "Rscript virome_ggtree_add.R")
 
@@ -124,9 +126,10 @@ def run_query_visualize(
     threads: int = 4,
     force: bool = False,
     midpoint_rooting: bool = True,
+    species_label_source: str | None = None,
     tool_config: dict[str, str] | None = None,
 ) -> Path:
-    """Run query visualize pipeline and return path to treefile."""
+    """Build a query tree; an omitted label source uses the family, "" disables it."""
     resolved = resolve_tools(
         _IQTREE_REQUIRED_TOOLS + _TAXONKIT_REQUIRED_TOOLS + _RSCRIPT_REQUIRED_TOOLS,
         tool_config,
@@ -184,6 +187,7 @@ def run_query_visualize(
             tree_pdf,
             reference_taxon_csv,
             midpoint_rooting=midpoint_rooting,
+            species_label_source=virus_family if species_label_source is None else species_label_source,
             rscript_cmd=resolved["Rscript"],
         )
         validate_step_output(tree_pdf, "tree PDF")

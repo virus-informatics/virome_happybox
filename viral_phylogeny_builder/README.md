@@ -1,6 +1,6 @@
 # viral_phylogeny_builder
 
-Phylogenetic tree builder for virome analysis — extracts RdRp sequences from NCBI reference genomes, builds a per-family reference tree, and places query contigs onto it.
+Phylogenetic tree builder for virome analysis — extracts RdRp sequences from NCBI reference genomes, builds a reference tree per family or genus, and places query contigs onto it.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ Extract all of them into `reference/`.
 
 | Asset                     | Release tag        | Contents                                                                                                                    |
 | :------------------------ | :----------------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| `reftree_YYYYMMDD.tar.gz` | `reftree_YYYYMMDD` | Reference alignment (`--reference-alignment`), reference taxon CSV (`--reference-taxon-csv`) and tree of every virus family |
+| `reftree_YYYYMMDD.tar.gz` | `reftree_YYYYMMDD` | Reference alignments (`--reference-alignment`), reference taxon CSVs (`--reference-taxon-csv`) and trees for the included families and genera |
 | `rdrp_db_YYYYMMDD.tar.gz` | `rdrp_db_YYYYMMDD` | Curated RdRp FASTA of every virus family (`--rdrp-db`)                                                                      |
 | `taxdump.tar.gz`          | `reftree_YYYYMMDD` | NCBI taxdump used to resolve host names                                                                                     |
 
@@ -57,8 +57,12 @@ Once extracted, `reference/` contains:
 reference/
 ├── taxdump/
 ├── rdrp_db/<VirusFamily>.rdrp.clean.fasta
-└── build-reftree/{search,align,visualize}/<VirusFamily>/
+└── build-reftree/{search,align,visualize}/
+    ├── family/<VirusFamily>/
+    └── genus/<VirusGenus>/
 ```
+
+The release notes list the included genera and their parent families.
 
 ## Tutorial: Run with example data
 
@@ -74,8 +78,8 @@ The `example/` directory contains a query FASTA and its host CSV:
 viral_phylogeny_builder query run --virus-family Flaviviridae \
   --input-fasta example/dengue.fasta \
   --host-csv example/dengue_host.csv \
-  --reference-alignment reference/build-reftree/align/Flaviviridae/Flaviviridae.final.faa \
-  --reference-taxon-csv reference/build-reftree/visualize/Flaviviridae/Flaviviridae.tree_metadata.csv \
+  --reference-alignment reference/build-reftree/align/family/Flaviviridae/Flaviviridae.final.faa \
+  --reference-taxon-csv reference/build-reftree/visualize/family/Flaviviridae/Flaviviridae.tree_metadata.csv \
   --rdrp-db reference/rdrp_db/Flaviviridae.rdrp.clean.fasta
 ```
 
@@ -97,10 +101,32 @@ Place query contigs onto the reference tree of `FAMILY` with the `query run` sub
 viral_phylogeny_builder query run --virus-family ${FAMILY} \
   --input-fasta <query.fasta> \
   --host-csv <host.csv> \
-  --reference-alignment reference/build-reftree/align/${FAMILY}/${FAMILY}.final.faa \
-  --reference-taxon-csv reference/build-reftree/visualize/${FAMILY}/${FAMILY}.tree_metadata.csv \
+  --reference-alignment reference/build-reftree/align/family/${FAMILY}/${FAMILY}.final.faa \
+  --reference-taxon-csv reference/build-reftree/visualize/family/${FAMILY}/${FAMILY}.tree_metadata.csv \
   --rdrp-db reference/rdrp_db/${FAMILY}.rdrp.clean.fasta
 ```
+
+To use a genus reference, select its alignment and taxon CSV from `genus/<Genus>/`.
+For example, with an Orthobornavirus reference and your own `query.fasta` and `host.csv`:
+
+```bash
+FAMILY=Bornaviridae
+GENUS=Orthobornavirus
+
+viral_phylogeny_builder query run --virus-family "${FAMILY}" \
+  --input-fasta query.fasta \
+  --host-csv host.csv \
+  --reference-alignment "reference/build-reftree/align/genus/${GENUS}/${GENUS}.final.faa" \
+  --reference-taxon-csv "reference/build-reftree/visualize/genus/${GENUS}/${GENUS}.tree_metadata.csv" \
+  --rdrp-db "reference/rdrp_db/${FAMILY}.rdrp.clean.fasta" \
+  --species-label-source "${GENUS}" \
+  --output-dir "output_dir/${GENUS}"
+```
+
+`query` still requires `--virus-family`; the reference file paths select the genus.
+Search uses the supplied family RdRp DB and does not automatically restrict query hits to that genus.
+Use a separate `--output-dir` for each genus, because query outputs and cached results are grouped by family.
+In this example, the tree is written under `output_dir/Orthobornavirus/query/visualize/Bornaviridae/`.
 
 For available options:
 
@@ -110,31 +136,35 @@ viral_phylogeny_builder query run --help
 
 ### Common Options
 
-The following options are available on every subcommand.
+The main pipeline subcommands share the following options.
 
-| Option               | Required | Default                                                               | Description                              |
-| :------------------- | :------: | :-------------------------------------------------------------------- | :--------------------------------------- |
-| `--virus-family`     |    Y     | -                                                                     | Virus family name (e.g. `Coronaviridae`) |
-| `-o`, `--output-dir` |    N     | `output_dir` (`reference` for `update-reference` and `build-reftree`) | Output directory                         |
-| `--force`            |    N     | -                                                                     | Re-run even if output already exists     |
-| `--tool-config`      |    N     | `config.toml` (if present)                                            | TOML file with external tool paths       |
+| Option               | Required    | Default                                                               | Description                                         |
+| :------------------- | :---------: | :-------------------------------------------------------------------- | :-------------------------------------------------- |
+| `--virus-family`     | Conditional | -                                                                     | Virus family name (e.g. `Coronaviridae`); see below |
+| `-o`, `--output-dir` |      N      | `output_dir` (`reference` for `update-reference` and `build-reftree`) | Output directory                                    |
+| `--force`            |      N      | -                                                                     | Re-run even if output already exists                |
+| `--tool-config`      |      N      | `config.toml` (if present)                                            | TOML file with external tool paths                  |
 
+`--virus-family` is required for `query` and family-specific `update-reference` subcommands.
+For `build-reftree`, specify exactly one of `--virus-family` or `--virus-genus`.
+`update-reference fetch-taxdump` is independent of the target family and does not accept either option.
 See [Configuring Custom Tool Paths](#configuring-custom-tool-paths) for `--tool-config`.
 
 ### query run Options
 
-| Option                  | Required | Default             | Description                                                                       |
-| :---------------------- | :------: | :------------------ | :-------------------------------------------------------------------------------- |
-| `--input-fasta`         |    Y     | -                   | Query nucleotide FASTA                                                            |
-| `--host-csv`            |    Y     | -                   | Per-contig host annotation CSV (see [Host CSV](#host-csv))                        |
-| `--reference-alignment` |    Y     | -                   | Reference alignment (`<family>.final.faa` from `build-reftree align`)             |
-| `--reference-taxon-csv` |    Y     | -                   | Reference taxon CSV (`<family>.tree_metadata.csv` from `build-reftree visualize`) |
-| `--rdrp-db`             |    Y     | -                   | Curated RdRp FASTA                                                                |
-| `--threads`             |    N     | `4`                 | Number of threads                                                                 |
-| `--disable-midpoint`    |    N     | off                 | Disable midpoint rooting of the tree                                              |
-| `--blastp-evalue`       |    N     | `1e-05`             | BLASTP E-value threshold                                                          |
-| `--gap-threshold-pct`   |    N     | `70`                | Maximum gap percentage for sequence filtering                                     |
-| `--taxdump-dir`         |    N     | `reference/taxdump` | Directory holding the NCBI taxdump that taxonkit reads                            |
+| Option                   | Required | Default             | Description                                                                                       |
+| :----------------------- | :------: | :------------------ | :------------------------------------------------------------------------------------------------ |
+| `--input-fasta`          |    Y     | -                   | Query nucleotide FASTA                                                                            |
+| `--host-csv`             |    Y     | -                   | Per-contig host annotation CSV (see [Host CSV](#host-csv))                                        |
+| `--reference-alignment`  |    Y     | -                   | Reference alignment (`<taxon>.final.faa` from `build-reftree align`; family or genus)             |
+| `--reference-taxon-csv`  |    Y     | -                   | Reference taxon CSV (`<taxon>.tree_metadata.csv` from `build-reftree visualize`; family or genus) |
+| `--rdrp-db`              |    Y     | -                   | Curated RdRp FASTA                                                                                |
+| `--threads`              |    N     | `4`                 | Number of threads                                                                                 |
+| `--disable-midpoint`     |    N     | off                 | Disable midpoint rooting of the tree                                                              |
+| `--species-label-source` |    N     | Target family       | Species label CSV path or taxon name; `""` disables species labels                                |
+| `--blastp-evalue`        |    N     | `1e-05`             | BLASTP E-value threshold                                                                          |
+| `--gap-threshold-pct`    |    N     | `70`                | Maximum gap percentage for sequence filtering                                                     |
+| `--taxdump-dir`          |    N     | `reference/taxdump` | Directory holding the NCBI taxdump that taxonkit reads                                            |
 
 > [!NOTE]
 > Host names in `--host-csv` are resolved with taxonkit using the NCBI taxdump in `--taxdump-dir`.
@@ -203,9 +233,11 @@ viral_phylogeny_builder query <subcommand> --help
 
 For users who want to build their own reference phylogenetic trees, either from NCBI data or from a custom sequence dataset.
 
-Reference trees are built per virus family with `update-reference` followed by `build-reftree`.
-`update-reference run` fetches NCBI metadata and downloads representative reference genomes, and `build-reftree run` builds the reference tree.
+`update-reference run` fetches NCBI metadata and downloads representative reference genomes per family.
+`build-reftree run` uses those inputs to build a reference tree for either a family or a genus.
 The Curated RdRp DB is required.
+
+For a family reference tree:
 
 ```bash
 FAMILY=Bornaviridae
@@ -216,6 +248,38 @@ viral_phylogeny_builder build-reftree run --virus-family ${FAMILY} \
   --genome-fasta reference/update-reference/fetch-genome/${FAMILY}/reference_genomes/ncbi_dataset/data/genomic.fna \
   --reference-metadata-csv reference/update-reference/fetch-metadata/${FAMILY}/reference_metadata.csv \
   --rdrp-db reference/rdrp_db/${FAMILY}.rdrp.clean.fasta
+```
+
+For a genus reference tree, reuse the downloaded family genomes and metadata, together with the family RdRp DB:
+
+```bash
+FAMILY=Bornaviridae
+GENUS=Orthobornavirus
+
+viral_phylogeny_builder build-reftree run --virus-genus "${GENUS}" \
+  --genome-fasta "reference/update-reference/fetch-genome/${FAMILY}/reference_genomes/ncbi_dataset/data/genomic.fna" \
+  --reference-metadata-csv "reference/update-reference/fetch-metadata/${FAMILY}/reference_metadata.csv" \
+  --rdrp-db "reference/rdrp_db/${FAMILY}.rdrp.clean.fasta"
+```
+
+The search step selects genomes whose metadata `virus_genus` matches `GENUS`, then runs the RdRp search.
+The remaining steps build the genus alignment and tree.
+This command reads local inputs and does not download new NCBI data; it does not require a completed family tree.
+`FAMILY` selects the input file paths here; pass only `--virus-genus` to `build-reftree`.
+The genus outputs are written to:
+
+```
+reference/build-reftree/
+├── search/genus/Orthobornavirus/
+│   ├── Orthobornavirus.rdrp.faa
+│   └── Orthobornavirus.rdrp_metadata.csv
+├── align/genus/Orthobornavirus/
+│   └── Orthobornavirus.final.faa
+└── visualize/genus/Orthobornavirus/
+    ├── Orthobornavirus.iqtree.treefile
+    ├── Orthobornavirus.tree_metadata.csv
+    ├── Orthobornavirus.tree.pdf
+    └── Orthobornavirus.tree_legend.pdf
 ```
 
 #### Inputs of the Published Reference Trees
@@ -247,13 +311,38 @@ Once extracted, `reference/` contains `update-reference/{fetch-metadata,fetch-ge
 
 #### build-reftree run Options
 
-| Option                     | Required | Default | Description                                                     |
-| :------------------------- | :------: | :------ | :-------------------------------------------------------------- |
-| `--genome-fasta`           |    Y     | -       | Reference genome FASTA (from `update-reference fetch-genome`)   |
-| `--reference-metadata-csv` |    Y     | -       | Reference metadata CSV (from `update-reference fetch-metadata`) |
-| `--rdrp-db`                |    Y     | -       | Curated RdRp FASTA                                              |
-| `--threads`                |    N     | `4`     | Number of threads                                               |
-| `--disable-midpoint`       |    N     | off     | Disable midpoint rooting of the tree                            |
+| Option                               | Required | Default | Description                                                     |
+| :----------------------------------- | :------: | :------ | :-------------------------------------------------------------- |
+| `--genome-fasta`                     |    Y     | -       | Reference genome FASTA (from `update-reference fetch-genome`)   |
+| `--reference-metadata-csv`           |    Y     | -       | Reference metadata CSV (from `update-reference fetch-metadata`) |
+| `--rdrp-db`                          |    Y     | -       | Curated RdRp FASTA                                              |
+| `--virus-family` / `--virus-genus`   |    Y     | -       | Specify exactly one: a family name or a genus name              |
+| `--threads`                          |    N     | `4`     | Number of threads                                               |
+| `--disable-midpoint`                 |    N     | off     | Disable midpoint rooting of the tree                            |
+| `--species-label-source`             |    N     | Target taxon | Species label CSV path or taxon name; `""` disables species labels |
+
+For `build-reftree run`, `search`, `align`, and `visualize`, specify exactly one of `--virus-family` or `--virus-genus`.
+Supplying both or neither is an error. Genus runs do not require a family name.
+`query` and the family-specific `update-reference` subcommands continue to require `--virus-family`.
+`search` and `run` select genus genomes using the metadata `virus_genus` column.
+For standalone `align` and `visualize`, supply RdRp sequences, metadata, and an alignment
+already prepared for the target genus; these steps use the supplied inputs directly.
+Family outputs are stored under `build-reftree/<step>/family/<family>/`.
+Genus outputs are stored under `build-reftree/<step>/genus/<genus>/`.
+
+`build-reftree` and `query` accept `--species-label-source` in `run` and `visualize`.
+By default, the renderer looks for `reference/<taxon>/<taxon>.ictv.csv` for the target family or genus.
+Set `VIROME_PROJECT_DIR` to the directory containing `reference/` to choose the lookup root;
+when unset, the existing R script-relative root is used.
+Pass a CSV path to use a specific file, or `--species-label-source ""` to skip species labels.
+The CSV must contain `Accession` and `Species` columns. A missing default taxon file is optional;
+an explicitly specified missing CSV or a CSV without the required columns is an error.
+Without a matching species label, reference tips use `Organism_Name`, then the accession.
+`--reference-taxon-csv` in `query` still supplies the separate reference metadata.
+Label changes do not invalidate cached PDFs: use `--force` to rerun the step, or invoke the R renderer
+on an existing tree and tree metadata to regenerate only the PDFs.
+Both R entry scripts accept the label source as their sixth positional argument;
+omitting it or passing an empty string skips species labels without inferring a taxon from the tree filename.
 
 #### Individual steps
 
@@ -281,16 +370,16 @@ Once extracted, `reference/` contains `update-reference/{fetch-metadata,fetch-ge
 │   └── fetch-genome/<family>/
 │       └── reference_genomes/ncbi_dataset/data/genomic.fna
 └── build-reftree/
-    ├── search/<family>/
-    │   ├── <family>.rdrp.faa                 # Best RdRp ORF per reference genome
-    │   └── <family>.rdrp_metadata.csv
-    ├── align/<family>/
-    │   └── <family>.final.faa                # Reference alignment (input to query)
-    └── visualize/<family>/
-        ├── <family>.iqtree.treefile
-        ├── <family>.tree_metadata.csv        # Reference taxon CSV (input to query)
-        ├── <family>.tree.pdf
-        └── <family>.tree_legend.pdf
+    ├── search/<rank>/<taxon>/
+    │   ├── <taxon>.rdrp.faa                  # Best RdRp ORF per reference genome
+    │   └── <taxon>.rdrp_metadata.csv
+    ├── align/<rank>/<taxon>/
+    │   └── <taxon>.final.faa                 # Reference alignment (input to query)
+    └── visualize/<rank>/<taxon>/
+        ├── <taxon>.iqtree.treefile
+        ├── <taxon>.tree_metadata.csv         # Reference taxon CSV (input to query)
+        ├── <taxon>.tree.pdf
+        └── <taxon>.tree_legend.pdf
 ```
 
 ### Configuring Custom Tool Paths
@@ -397,7 +486,8 @@ gh release create rdrp_db_${DATE} \
 
 #### 1. Build reference trees
 
-See [Building Reference Trees with Custom Sequences](#building-reference-trees-with-custom-sequences) and run `update-reference run` and `build-reftree run` for every virus family in `reference/rdrp_db/`.
+See [Building Reference Trees with Custom Sequences](#building-reference-trees-with-custom-sequences).
+First build the family references for every virus family in `reference/rdrp_db/`, then build the genera to include in the release from the same saved family inputs.
 
 Remove the outputs of earlier runs and downloaded reference trees from `reference/` first, so that they do not end up in the archives of step 2. Keep `reference/rdrp_db/`, which is the input.
 
@@ -436,8 +526,8 @@ The removal runs in `bash -c`, since zsh, the default shell on macOS, stops the 
 FAMILY=Coronaviridae
 FAMILY="${FAMILY}" bash -c 'rm -rf reference/update-reference/fetch-*/"${FAMILY}"/*.partial \
   reference/update-reference/fetch-genome/"${FAMILY}"/*.tmp \
-  reference/build-reftree/*/"${FAMILY}"/*.tmp \
-  reference/build-reftree/visualize/"${FAMILY}"'
+  reference/build-reftree/*/family/"${FAMILY}"/*.tmp \
+  reference/build-reftree/visualize/family/"${FAMILY}"'
 
 viral_phylogeny_builder update-reference run --virus-family "${FAMILY}" &&
   viral_phylogeny_builder build-reftree run --virus-family "${FAMILY}" \
@@ -446,9 +536,29 @@ viral_phylogeny_builder update-reference run --virus-family "${FAMILY}" &&
     --rdrp-db "reference/rdrp_db/${FAMILY}.rdrp.clean.fasta"
 ```
 
+After completing the family references, build each genus to include in the release.
+For example, using the Bornaviridae inputs already downloaded above:
+
+```bash
+FAMILY=Bornaviridae
+GENUS=Orthobornavirus
+
+viral_phylogeny_builder build-reftree run --virus-genus "${GENUS}" \
+  --genome-fasta "reference/update-reference/fetch-genome/${FAMILY}/reference_genomes/ncbi_dataset/data/genomic.fna" \
+  --reference-metadata-csv "reference/update-reference/fetch-metadata/${FAMILY}/reference_metadata.csv" \
+  --rdrp-db "reference/rdrp_db/${FAMILY}.rdrp.clean.fasta" \
+  --output-dir reference
+```
+
+Repeat for each intended genus, setting its parent `FAMILY` and its metadata `GENUS` name.
+Reuse the saved family inputs so both ranks use the same downloaded sequences and metadata.
+Complete the intended family and genus builds before creating the archives.
+
 #### 2. Create the archives
 
-Create `taxdump.tar.gz`, one archive of the `build-reftree` outputs of every virus family, and, for each virus family, one archive of the `update-reference` outputs:
+Create `taxdump.tar.gz`, one archive containing both family and genus `build-reftree` outputs, and, for each virus family, one archive of the `update-reference` outputs.
+The reference-tree archive includes the entire `reference/build-reftree/` directory, preserving both rank directories.
+The family input archives also provide the source genomes and metadata for genera built from those inputs.
 
 ```bash
 DATE=$(date +%Y%m%d)
@@ -458,7 +568,7 @@ tar czf "reftree_assets/reftree_${DATE}.tar.gz" -C reference build-reftree
 
 for FASTA in reference/rdrp_db/*.rdrp.clean.fasta; do
   FAMILY=$(basename "${FASTA}" .rdrp.clean.fasta)
-  if [ ! -d "reference/build-reftree/visualize/${FAMILY}" ]; then
+  if [ ! -d "reference/build-reftree/visualize/family/${FAMILY}" ]; then
     echo "WARN: build-reftree outputs not found, skipping ${FAMILY}" >&2
     continue
   fi
@@ -471,6 +581,7 @@ done
 #### 3. Tag and create GitHub Release
 
 Record the `rdrp_db_YYYYMMDD` release used in step 1 in the release notes, so that users can download the matching Curated RdRp DB.
+Also list the included genera and their parent families in the release notes.
 Make sure `reftree_assets/` contains only the archives created in step 2.
 GitHub Releases accept only files under 2 GiB; split any archive larger than that before uploading.
 Set `RDRP_DB_TAG` to the Curated RdRp DB release used to build the trees, and `NCBI_RETRIEVED_DATE` to the date `update-reference` was run.
